@@ -185,10 +185,16 @@ namespace pinocchio
 
       const Scalar beta_alt = (Scalar(1) / Scalar(3) - th_2_squared / Scalar(45)) / Scalar(4);
 
+      // Evaluate the closed-form branch with safe arguments when theta is small, so that it
+      // never evaluates 1/0. Otherwise, the derivatives of the unselected branch become 0 * inf
+      // (NaN) in reverse-mode / code-generated derivatives at theta = 0.
+      const Scalar ts_prec3 = TaylorSeriesExpansion<Scalar>::template precision<3>();
+      const Scalar theta_safe = CppAD::CondExpLe<_Scalar>(theta, ts_prec3, Scalar(1), theta);
+      const Scalar t2_safe = CppAD::CondExpLe<_Scalar>(theta, ts_prec3, Scalar(1), t2);
       const Scalar beta = CppAD::CondExpLe<_Scalar>(
-        theta, TaylorSeriesExpansion<Scalar>::template precision<3>(),
-        static_cast<Scalar>(beta_alt),                                       // then
-        static_cast<Scalar>(Scalar(1) / t2 - cot_th_2 * Scalar(0.5) / theta) // else
+        theta, ts_prec3,
+        static_cast<Scalar>(beta_alt),                                                 // then
+        static_cast<Scalar>(Scalar(1) / t2_safe - cot_th_2 * Scalar(0.5) / theta_safe) // else
         // static_cast<Scalar>(Scalar(1) / t2 - st/(Scalar(2)*theta*(Scalar(1)-ct))) // else
       );
 
